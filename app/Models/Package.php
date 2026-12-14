@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'price_adjusted_at',
     'status',
     'received_at',
+    'processed_at',
     'delivered_at',
     'delivered_to_name',
     'delivered_to_identification',
@@ -53,8 +55,28 @@ class Package extends Model
             'original_total' => 'float',
             'price_adjusted_at' => 'datetime',
             'received_at' => 'datetime',
+            'processed_at' => 'datetime',
             'delivered_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Paquetes que el almacén todavía no pesó ni cobró.
+     *
+     * Llegaron a Miami y el cliente ya lo sabe, pero no son una venta: no
+     * tienen peso ni monto, así que no entran en finanzas.
+     *
+     * @param  Builder<Package>  $query
+     */
+    public function scopeUnprocessed($query): void
+    {
+        $query->whereNull('processed_at');
+    }
+
+    /** @param  Builder<Package>  $query */
+    public function scopeProcessed($query): void
+    {
+        $query->whereNotNull('processed_at');
     }
 
     /** @return BelongsTo<User, $this> */

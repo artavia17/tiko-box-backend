@@ -42,6 +42,10 @@ class FinanceController extends Controller
         $search = trim((string) ($data['search'] ?? ''));
 
         $packages = Package::with('user:id,first_name,last_name,second_last_name,locker_code,email')
+            // Lo que llegó a Miami pero nadie pesó no tiene monto todavía:
+            // contarlo sumaría ceros y mostraría decenas de "sin costear"
+            // que no son trabajo de finanzas sino del almacén.
+            ->processed()
             ->whereBetween('received_at', [$from, $to])
             // Un solo campo para todo: quien busca tiene un dato en la mano
             // —un rastreo, un correo, un nombre— y no sabe en qué columna
@@ -227,7 +231,7 @@ class FinanceController extends Controller
      */
     private function byMonth(int $year): array
     {
-        $packages = Package::whereBetween('received_at', [
+        $packages = Package::processed()->whereBetween('received_at', [
             Carbon::create($year, 1, 1)->startOfYear(),
             Carbon::create($year, 1, 1)->endOfYear(),
         ])->get();

@@ -80,6 +80,10 @@ class PackageController extends Controller
                 in_array($request->query('status'), PackageTracker::statuses(), true),
                 fn ($query) => $query->where('status', $request->query('status')),
             )
+            // La cola del almacén: llegaron a Miami y falta pesarlas. No es
+            // un estado del recorrido, así que va por su propio filtro.
+            ->when($request->query('status') === 'sin_procesar',
+                fn ($query) => $query->unprocessed())
             ->latest()
             ->paginate((int) $request->query('per_page', 20));
 
@@ -92,6 +96,9 @@ class PackageController extends Controller
                 // Para que la papelera muestre cuántos hay sin tener que
                 // entrar a verla.
                 'voided_total' => $scoped()->whereNotNull('voided_at')->count(),
+                // Cuántas cajas esperan que alguien las pese, para el chip
+                // de la pantalla y el aviso del menú.
+                'unprocessed_total' => $scoped()->whereNull('voided_at')->unprocessed()->count(),
             ],
         ]);
     }
@@ -153,7 +160,15 @@ class PackageController extends Controller
 
         $tracking = strtoupper(trim($data['tracking_number']));
 
-        if (Package::where('user_id', $customer->id)->where('tracking_number', $tracking)->exists()) {
+        // Un paquete que ya llegó a Miami pero que nadie pesó no es un
+        // duplicado: es justamente el que se viene a completar. Registrarlo
+        // otra vez crearía dos cajas donde hay una sola.
+        $pending = Package::where('user_id', $customer->id)
+            ->where('tracking_number', $tracking)
+            ->unprocessed()
+            ->first();
+
+        if (! $pending && Package::where('user_id', $customer->id)->where('tracking_number', $tracking)->exists()) {
             throw ValidationException::withMessages([
                 'tracking_number' => 'Ese paquete ya está registrado para este cliente.',
             ]);
@@ -176,7 +191,7 @@ class PackageController extends Controller
         // lo que convierte esto en un descuento visible para el cliente.
         $list = $pricePerPound < $listRate ? round($billable * $listRate, 2) : null;
 
-        $package = DB::transaction(function () use ($customer, $data, $tracking, $weight, $exact, $pricePerPound, $total, $cost, $list, $request) {
+        $package = DB::transaction(function () use ($customer, $data, $tracking, $weight, $exact, $pricePerPound, $total, $cost, $list, $request, $pending) {
             // Si el cliente lo había prealertado, se enlaza y se marca recibida.
             $prealert = Prealert::where('user_id', $customer->id)
                 ->where('tracking_number', $tracking)
@@ -189,10 +204,10 @@ class PackageController extends Controller
             // el plazo correría mientras todavía no había nada que esperar.
             $prealert?->consolidation?->activateOnFirstArrival();
 
-            return Package::create([
+            $attributes = [
                 'user_id' => $customer->id,
                 'registered_by' => $request->user()->id,
-                'prealert_id' => $prealert?->id,
+                'prealert_id' => $prealert?->id ?? $pending?->prealert_id,
                 'tracking_number' => $tracking,
                 'request_number' => trim((string) ($data['request_number'] ?? '')) ?: null,
                 'courier' => $data['courier'] ?? null,
@@ -214,8 +229,19 @@ class PackageController extends Controller
                 'price_adjusted_by' => $list ? $request->user()->id : null,
                 'price_adjusted_at' => $list ? now() : null,
                 'status' => 'recibido',
-                'received_at' => now(),
-            ]);
+                // Queda pesado y cobrado: desde acá sí es una venta.
+                'processed_at' => now(),
+            ];
+
+            if ($pending) {
+                // La fecha de llegada se respeta: la puso el almacén de
+                // Miami y es anterior a que alguien abriera la caja.
+                $pending->update($attributes);
+
+                return $pending;
+            }
+
+            return Package::create([...$attributes, 'received_at' => now()]);
         });
 
         foreach ($request->file('photos') ?? [] as $photo) {
@@ -226,7 +252,13 @@ class PackageController extends Controller
         }
 
         $fresh = $package->fresh()->load(self::CUSTOMER_RELATIONS);
-        $tracker->record($fresh, $request->user());
+
+        // Si la caja ya estaba anotada como llegada, el cliente ya recibió
+        // ese aviso y el estado no cambió: mandarlo otra vez sería el mismo
+        // correo dos veces por el mismo paso.
+        if (! $pending) {
+            $tracker->record($fresh, $request->user());
+        }
 
         return response()->json([
             'data' => $this->present($fresh),
@@ -276,6 +308,14 @@ class PackageController extends Controller
         if ($package->status === 'entregado') {
             throw ValidationException::withMessages([
                 'status' => 'Este paquete ya figura como entregado.',
+            ]);
+        }
+
+        // Sin pesar, el monto es cero: entregarlo así es regalarlo y
+        // después no hay cómo cobrarlo.
+        if ($package->processed_at === null) {
+            throw ValidationException::withMessages([
+                'status' => 'Este paquete todavía no se ha pesado. Registralo antes de entregarlo.',
             ]);
         }
 
@@ -332,6 +372,12 @@ class PackageController extends Controller
         if ($packages->count() !== count(array_unique($data['package_ids']))) {
             throw ValidationException::withMessages([
                 'package_ids' => 'Alguno de esos paquetes ya no existe.',
+            ]);
+        }
+
+        if ($packages->contains(fn (Package $one) => $one->processed_at === null)) {
+            throw ValidationException::withMessages([
+                'package_ids' => 'Alguno todavía no se ha pesado. Registralo antes de entregarlo.',
             ]);
         }
 
@@ -594,6 +640,10 @@ class PackageController extends Controller
             'price_note' => $package->price_note,
             'price_adjusted_by' => $package->priceAdjustedBy?->fullName(),
             'status' => $package->status,
+            // Llegó a Miami pero nadie lo ha pesado: no tiene peso ni monto
+            // de verdad, y las pantallas tienen que decirlo en vez de
+            // mostrar un cero que parece gratis.
+            'processed' => $package->processed_at !== null,
             'received_at' => $package->received_at?->toDateTimeString(),
             'delivered_at' => $package->delivered_at?->toDateTimeString(),
             'delivered_to_name' => $package->delivered_to_name,

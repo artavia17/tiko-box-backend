@@ -39,6 +39,9 @@ class FinanceTest extends TestCase
             'exchange_rate' => 466,
             'status' => 'recibido',
             'received_at' => now(),
+            // Pesado y cobrado: una caja sin procesar no es una venta y
+            // finanzas no la mira.
+            'processed_at' => now(),
         ], $overrides));
     }
 

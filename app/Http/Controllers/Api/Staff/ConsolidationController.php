@@ -96,6 +96,9 @@ class ConsolidationController extends Controller
                 'exchange_rate' => (float) config('tikabox.exchange_rate'),
                 'status' => 'recibido',
                 'received_at' => now(),
+                // El bulto se pesó y se cobró en este mismo momento: nace
+                // procesado y entra en finanzas de una vez.
+                'processed_at' => now(),
             ]);
 
             $consolidation->update([
