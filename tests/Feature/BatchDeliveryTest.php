@@ -46,6 +46,8 @@ class BatchDeliveryTest extends TestCase
             'total' => 13,
             'status' => 'bodega',
             'received_at' => now(),
+            // Pesado y cobrado: lo que no se pesó no se puede entregar.
+            'processed_at' => now(),
         ], $overrides));
     }
 

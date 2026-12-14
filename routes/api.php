@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\AvatarController;
 use App\Http\Controllers\Api\ConsolidationController;
+use App\Http\Controllers\Api\JobController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\LockerController;
 use App\Http\Controllers\Api\PackageController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentReportController;
 use App\Http\Controllers\Api\PrealertController;
 use App\Http\Controllers\Api\Staff\AdminController;
+use App\Http\Controllers\Api\Staff\ArrivalController;
 use App\Http\Controllers\Api\Staff\CatalogController;
 use App\Http\Controllers\Api\Staff\ConsolidationController as StaffConsolidationController;
 use App\Http\Controllers\Api\Staff\CustomerController;
@@ -43,6 +45,14 @@ Route::post('/email/resend', [AuthController::class, 'resendCode']);
 // Recuperación de contraseña
 Route::post('/password/forgot', [PasswordResetController::class, 'forgot']);
 Route::post('/password/reset', [PasswordResetController::class, 'reset']);
+
+/*
+ * El reloj de afuera.
+ *
+ * Sin sesión, porque quien llama es un cron y no una persona. Va con clave
+ * propia y no devuelve datos del negocio: solo si corrió.
+ */
+Route::post('/jobs/sync-arrivals', [JobController::class, 'syncArrivals']);
 
 // Ubicaciones de Costa Rica para los selects
 Route::get('/provinces', [LocationController::class, 'provinces']);
@@ -85,6 +95,11 @@ Route::middleware(['auth:sanctum', 'staff'])->prefix('staff')->group(function ()
     Route::post('/packages/deliver-batch', [StaffPackageController::class, 'deliverBatch']);
     Route::patch('/packages/{package}/price', [StaffPackageController::class, 'adjustPrice']);
     Route::delete('/packages/{package}', [StaffPackageController::class, 'destroy']);
+
+    // Cajas que ya están en Miami pero que nadie pesó. El reloj las crea
+    // solo; esto es para anotarlas a mano cuando el reloj no alcanza.
+    Route::get('/arrivals/lookup', [ArrivalController::class, 'lookup']);
+    Route::post('/arrivals', [ArrivalController::class, 'store']);
 });
 
 // Gestión del personal: solo administradores.
@@ -121,6 +136,9 @@ Route::middleware(['auth:sanctum', 'staff:admin'])->prefix('staff')->group(funct
     Route::patch('/finances/packages/{package}', [FinanceController::class, 'update']);
     Route::post('/finances/packages/{package}/void', [FinanceController::class, 'void']);
     Route::delete('/finances/packages/{package}/void', [FinanceController::class, 'restore']);
+    // Consultar el almacén de Miami ahora, sin esperar al reloj.
+    Route::post('/arrivals/sync', [ArrivalController::class, 'sync']);
+
     Route::get('/users', [StaffUserController::class, 'index']);
     Route::post('/users', [StaffUserController::class, 'store']);
     Route::put('/users/{user}', [StaffUserController::class, 'update']);

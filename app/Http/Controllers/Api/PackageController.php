@@ -121,6 +121,9 @@ class PackageController extends Controller
             ...$this->discount($package),
             'status' => $package->status,
             'status_description' => PackageTracker::DESCRIPTIONS[$package->status] ?? null,
+            // Llegó, pero todavía no lo pesaron: el monto que ve el cliente
+            // sería cero y parecería que no se le va a cobrar nada.
+            'processed' => $package->processed_at !== null,
             'received_at' => $package->received_at?->toDateTimeString(),
             'delivered_at' => $package->delivered_at?->toDateTimeString(),
             'delivered_to_name' => $package->delivered_to_name,

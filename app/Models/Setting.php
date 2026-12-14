@@ -25,7 +25,21 @@ class Setting extends Model
         'whatsapp_location_message' => "¡Hola, [nombre]! Le escribo de Tikabox.\n\n".
             "Estamos preparando la entrega de tu paquete. ¿Me compartís tu ubicación para llegarte bien el día que salgamos? :)\n\n".
             '¡Gracias!',
+
+        /**
+         * Si el cron puede sincronizar con el almacén de Miami.
+         *
+         * Apagarlo no quita el botón de administración: es justamente para
+         * dejar de consultar solo cuando pasa el reloj y hacerlo a mano.
+         */
+        'logistics_sync_enabled' => '1',
     ];
+
+    /** Un ajuste de sí o no, leído como booleano. */
+    public static function enabled(string $key): bool
+    {
+        return filter_var(static::values()[$key] ?? false, FILTER_VALIDATE_BOOL);
+    }
 
     /**
      * Todos los ajustes, con los valores por defecto donde no hay nada.
