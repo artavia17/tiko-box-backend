@@ -412,6 +412,48 @@ class ArrivalSyncTest extends TestCase
         $this->assertSame('recibido', $otro->fresh()->status);
     }
 
+    /**
+     * Al cliente la prealerta le desaparece cuando ya es paquete.
+     *
+     * Si no, el mismo envío le aparece en dos pantallas, y en Prealertas ya
+     * no puede hacer nada con él.
+     */
+    public function test_la_prealerta_sale_del_listado_del_cliente_al_llegar(): void
+    {
+        Http::fake(['*' => Http::response(self::LLEGO)]);
+
+        $prealert = $this->prealert();
+        $customer = $prealert->user;
+
+        $this->actingAs($customer);
+        $customer->withAccessToken($customer->createToken('t', ['*'])->accessToken);
+
+        // Antes de llegar, el cliente la ve: es lo que está esperando.
+        $this->getJson('/api/prealerts')->assertOk()->assertJsonCount(1, 'data');
+
+        $this->postJson('/api/jobs/sync-arrivals?token=secreto')->assertOk();
+
+        // Ya llegó: ahora vive en Paquetes y no en Prealertas.
+        $this->actingAs($customer);
+        $this->getJson('/api/prealerts')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/packages')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_el_almacen_si_sigue_viendo_las_prealertas_ya_recibidas(): void
+    {
+        Http::fake(['*' => Http::response(self::LLEGO)]);
+
+        $this->prealert();
+        $this->postJson('/api/jobs/sync-arrivals?token=secreto')->assertOk();
+
+        $this->staff('empleado');
+
+        // El almacén las necesita para rastrear qué pasó con cada aviso.
+        $this->getJson('/api/staff/prealerts?status=recibido')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+    }
+
     public function test_un_paquete_sin_pesar_no_se_puede_entregar(): void
     {
         Http::fake(['*' => Http::response(self::LLEGO)]);

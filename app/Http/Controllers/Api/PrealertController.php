@@ -42,6 +42,11 @@ class PrealertController extends Controller
     {
         $prealerts = $request->user()
             ->prealerts()
+            // Solo lo que sigue en camino. Apenas la caja llega a Miami, la
+            // prealerta se convierte en paquete y el cliente la sigue en
+            // Paquetes: dejarla también acá es el mismo envío contado dos
+            // veces, y encima en una pantalla donde ya no puede hacer nada.
+            ->where('status', 'pendiente')
             // Sin esto, armar la lista haría una consulta por fila.
             ->with('items')
             ->when($request->query('search'), function ($query, string $search) {
