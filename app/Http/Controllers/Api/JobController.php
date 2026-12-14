@@ -23,11 +23,16 @@ class JobController extends Controller
     {
         $this->authorizeJob($request);
 
-        // Apagado desde administración: se contesta que todo bien para que
-        // el cron no se llene de errores rojos por algo que se apagó a
-        // propósito. Quien lo apagó lo va a correr a mano.
+        // Apagado desde administración. Se contesta con error y no con un
+        // "todo bien" callado: un cron que recibe 200 nunca avisa, y una
+        // sincronización apagada hace meses sin que nadie se entere es
+        // peor que un rojo en el panel del cron.
         if (! Setting::enabled('logistics_sync_enabled')) {
-            return response()->json(['ok' => true, 'skipped' => true]);
+            return response()->json([
+                'ok' => false,
+                'error' => 'La consulta al almacén de Miami está desactivada. '.
+                    'Activala en Llegadas a Miami para que el reloj vuelva a correr.',
+            ], 503);
         }
 
         $result = $sync->run();
