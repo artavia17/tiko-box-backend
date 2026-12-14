@@ -142,7 +142,13 @@ class ArrivalSyncTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_apagado_el_reloj_administracion_igual_lo_corre_a_mano(): void
+    /**
+     * El interruptor apaga la conexión con 305 entera, no solo el reloj.
+     *
+     * Lo que queda cuando está apagada es anotar las llegadas a mano, que
+     * no sale a preguntarle nada al almacén.
+     */
+    public function test_apagada_la_consulta_tampoco_se_puede_correr_a_mano(): void
     {
         Http::fake(['*' => Http::response(self::LLEGO)]);
 
@@ -150,6 +156,40 @@ class ArrivalSyncTest extends TestCase
 
         $prealert = $this->prealert();
         $this->staff('admin');
+
+        $this->postJson('/api/staff/arrivals/sync')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('sync');
+
+        Http::assertNothingSent();
+        $this->assertSame('pendiente', $prealert->fresh()->status);
+    }
+
+    public function test_apagada_la_consulta_se_sigue_anotando_a_mano(): void
+    {
+        Setting::updateOrCreate(['key' => 'logistics_sync_enabled'], ['value' => '0']);
+
+        $prealert = $this->prealert();
+        $this->staff('empleado');
+
+        // No pasa por 305: el almacén lo vio allá y lo anota él.
+        $this->postJson('/api/staff/arrivals', ['tracking_number' => 'TBA123'])
+            ->assertCreated();
+
+        $this->assertSame('recibido', $prealert->fresh()->status);
+        $this->assertNull(Package::where('tracking_number', 'TBA123')->sole()->processed_at);
+    }
+
+    public function test_encendida_de_nuevo_la_consulta_vuelve_a_correr(): void
+    {
+        Http::fake(['*' => Http::response(self::LLEGO)]);
+
+        Setting::updateOrCreate(['key' => 'logistics_sync_enabled'], ['value' => '0']);
+
+        $prealert = $this->prealert();
+        $this->staff('admin');
+
+        $this->putJson('/api/staff/settings', ['logistics_sync_enabled' => true])->assertOk();
 
         $this->postJson('/api/staff/arrivals/sync')
             ->assertOk()

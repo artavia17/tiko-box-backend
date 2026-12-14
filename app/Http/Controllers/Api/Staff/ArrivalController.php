@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Package;
 use App\Models\Prealert;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\ArrivalSync;
 use Illuminate\Http\JsonResponse;
@@ -119,9 +120,22 @@ class ArrivalController extends Controller
         return response()->json(['message' => 'Anotamos que el paquete ya llegó a Miami.'], 201);
     }
 
-    /** Correr la consulta al almacén ahora, sin esperar al reloj. */
+    /**
+     * Correr la consulta al almacén ahora, sin esperar al reloj.
+     *
+     * Apagada la consulta automática, esto tampoco corre: el interruptor
+     * apaga la conexión con 305 entera, no solo el reloj. Lo que queda es
+     * anotar las llegadas a mano en esta misma pantalla, que no sale a
+     * preguntarle nada a nadie.
+     */
     public function sync(ArrivalSync $sync): JsonResponse
     {
+        if (! Setting::enabled('logistics_sync_enabled')) {
+            throw ValidationException::withMessages([
+                'sync' => 'La consulta al almacén de Miami está desactivada. Activala para poder consultar.',
+            ]);
+        }
+
         return response()->json(['data' => $sync->run()]);
     }
 
