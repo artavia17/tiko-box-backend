@@ -35,10 +35,20 @@ class Setting extends Model
         'logistics_sync_enabled' => '1',
     ];
 
+    /**
+     * Los ajustes de sí o no.
+     *
+     * La tabla guarda texto, así que un apagado viaja como "0". En
+     * JavaScript ese "0" es verdadero, y la pantalla terminaba pintando
+     * "Activa" lo que estaba apagado. Se convierten acá, de una vez, para
+     * que nadie más tenga que acordarse.
+     */
+    public const BOOLEANS = ['logistics_sync_enabled'];
+
     /** Un ajuste de sí o no, leído como booleano. */
     public static function enabled(string $key): bool
     {
-        return filter_var(static::values()[$key] ?? false, FILTER_VALIDATE_BOOL);
+        return (bool) (static::values()[$key] ?? false);
     }
 
     /**
@@ -47,13 +57,19 @@ class Setting extends Model
      * No se llama all() porque ese nombre ya es de Eloquent y significa otra
      * cosa: quien lo lea esperaría una colección de modelos.
      *
-     * @return array<string, string>
+     * @return array<string, string|bool>
      */
     public static function values(): array
     {
-        return [
+        $values = [
             ...self::DEFAULTS,
             ...static::query()->pluck('value', 'key')->all(),
         ];
+
+        foreach (self::BOOLEANS as $key) {
+            $values[$key] = filter_var($values[$key] ?? false, FILTER_VALIDATE_BOOL);
+        }
+
+        return $values;
     }
 }
