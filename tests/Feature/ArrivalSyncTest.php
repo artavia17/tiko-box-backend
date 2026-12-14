@@ -134,9 +134,12 @@ class ArrivalSyncTest extends TestCase
 
         $prealert = $this->prealert();
 
+        // Error y no un "todo bien" callado: así el cron avisa en vez de
+        // dejar la sincronización apagada meses sin que nadie se entere.
         $this->postJson('/api/jobs/sync-arrivals?token=secreto')
-            ->assertOk()
-            ->assertJson(['skipped' => true]);
+            ->assertStatus(503)
+            ->assertJsonPath('ok', false)
+            ->assertJsonStructure(['ok', 'error']);
 
         $this->assertSame('pendiente', $prealert->fresh()->status);
         Http::assertNothingSent();
