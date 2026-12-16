@@ -454,6 +454,56 @@ class ArrivalSyncTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
+    public function test_un_paquete_sin_pesar_no_tiene_factura_que_pagar(): void
+    {
+        Http::fake(['*' => Http::response(self::LLEGO)]);
+
+        $prealert = $this->prealert();
+        $this->postJson('/api/jobs/sync-arrivals?token=secreto')->assertOk();
+
+        $package = Package::where('tracking_number', 'TBA123')->sole();
+        $customer = $prealert->user;
+
+        $this->actingAs($customer);
+        $customer->withAccessToken($customer->createToken('t', ['*'])->accessToken);
+
+        // El monto es cero de relleno: mandarlo a pagar sería cobrarle nada.
+        $this->postJson("/api/packages/{$package->id}/payments", [
+            'method' => 'Efectivo',
+            'reference' => '123',
+            'paid_on' => now()->toDateString(),
+        ])->assertStatus(422)->assertJsonValidationErrors('package');
+    }
+
+    public function test_el_almacen_registra_con_el_estado_que_corresponde(): void
+    {
+        $customer = User::factory()->create(['role' => 'cliente']);
+        $this->staff('empleado');
+
+        // Una caja anotada tarde puede ir ya en camino.
+        $this->postJson('/api/staff/packages', [
+            'customer_id' => $customer->id,
+            'tracking_number' => 'TARDE-1',
+            'weight_lb' => 2,
+            'status' => 'en_transito',
+        ])->assertCreated()->assertJsonPath('data.status', 'en_transito');
+
+        // Sin decir nada, entra por el principio del recorrido.
+        $this->postJson('/api/staff/packages', [
+            'customer_id' => $customer->id,
+            'tracking_number' => 'NORMAL-1',
+            'weight_lb' => 2,
+        ])->assertCreated()->assertJsonPath('data.status', 'recibido');
+
+        // Entregado no, que eso exige firma.
+        $this->postJson('/api/staff/packages', [
+            'customer_id' => $customer->id,
+            'tracking_number' => 'FIRMA-1',
+            'weight_lb' => 2,
+            'status' => 'entregado',
+        ])->assertStatus(422)->assertJsonValidationErrors('status');
+    }
+
     public function test_un_paquete_sin_pesar_no_se_puede_entregar(): void
     {
         Http::fake(['*' => Http::response(self::LLEGO)]);

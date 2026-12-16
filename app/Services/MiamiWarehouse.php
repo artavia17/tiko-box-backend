@@ -27,17 +27,34 @@ class MiamiWarehouse
      */
     public function arrivedAt(string $tracking): ?Carbon
     {
-        $html = $this->ask($tracking);
-
-        if ($html === null) {
+        try {
+            return $this->arrivedAtOrFail($tracking);
+        } catch (WarehouseUnavailable) {
+            // Al job le sirve seguir con el resto de la tanda: este número
+            // se vuelve a intentar en la próxima corrida.
             return null;
         }
-
-        return $this->parseArrival($html);
     }
 
-    /** La consulta cruda. Null si el almacén no contestó o contestó mal. */
-    private function ask(string $tracking): ?string
+    /**
+     * Igual, pero distingue "no llegó" de "no pudimos preguntar".
+     *
+     * Null significa que el almacén contestó y el paquete no está. Si no
+     * contestó, revienta: quien pregunte decide qué decirle a la persona.
+     *
+     * @throws WarehouseUnavailable
+     */
+    public function arrivedAtOrFail(string $tracking): ?Carbon
+    {
+        return $this->parseArrival($this->ask($tracking));
+    }
+
+    /**
+     * La consulta cruda.
+     *
+     * @throws WarehouseUnavailable si el almacén no contestó o contestó mal.
+     */
+    private function ask(string $tracking): string
     {
         try {
             $response = Http::timeout((int) config('tikabox.logistics.timeout'))
@@ -51,7 +68,7 @@ class MiamiWarehouse
                 'error' => $exception->getMessage(),
             ]);
 
-            return null;
+            throw new WarehouseUnavailable('El almacén de Miami no contestó.', 0, $exception);
         }
 
         if ($response->failed()) {
@@ -60,7 +77,7 @@ class MiamiWarehouse
                 'status' => $response->status(),
             ]);
 
-            return null;
+            throw new WarehouseUnavailable('El almacén de Miami respondió con error.');
         }
 
         return $response->body();

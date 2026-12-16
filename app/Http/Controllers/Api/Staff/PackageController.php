@@ -133,6 +133,9 @@ class PackageController extends Controller
             // El colón se mueve todos los días, así que el cambio se digita
             // con el paquete y queda pegado a él.
             'exchange_rate' => ['nullable', 'numeric', 'min:1', 'max:5000'],
+            // Una caja que se registra tarde puede ir ya en camino o incluso
+            // en bodega. Entregar no entra: eso exige firma y va aparte.
+            'status' => ['nullable', Rule::in(PackageTracker::manualStatuses())],
         ], [
             'photos.*.mimes' => 'Las fotos deben ser PNG, JPG o WEBP.',
             'photos.*.max' => 'Cada foto puede pesar hasta 8 MB.',
@@ -148,6 +151,7 @@ class PackageController extends Controller
             'exchange_rate.numeric' => 'El tipo de cambio tiene que ser un número.',
             'exchange_rate.min' => 'El tipo de cambio son colones por dólar, así que no puede ser menor que 1.',
             'exchange_rate.max' => 'Ese tipo de cambio es demasiado alto; revisalo.',
+            'status.in' => 'Para entregar el paquete hay que registrar la firma de quien lo recibe.',
         ]);
 
         $customer = User::customers()->find($data['customer_id']);
@@ -228,7 +232,9 @@ class PackageController extends Controller
                 'original_total' => $list,
                 'price_adjusted_by' => $list ? $request->user()->id : null,
                 'price_adjusted_at' => $list ? now() : null,
-                'status' => 'recibido',
+                // Lo normal es que la caja se registre al llegar, pero una
+                // que se anota tarde puede ir ya en camino.
+                'status' => $data['status'] ?? 'recibido',
                 // Queda pesado y cobrado: desde acá sí es una venta.
                 'processed_at' => now(),
             ];
