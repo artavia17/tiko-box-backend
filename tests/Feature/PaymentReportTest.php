@@ -43,6 +43,8 @@ class PaymentReportTest extends TestCase
             'total' => 13.0,
             'status' => 'bodega',
             'received_at' => now(),
+            // Pesado y cobrado: sin eso no hay factura que pagar.
+            'processed_at' => now(),
         ], $overrides));
     }
 

@@ -109,6 +109,14 @@ class PaymentReportController extends Controller
             ]);
         }
 
+        // Llegó a Miami pero nadie lo pesó: el monto es cero de relleno y
+        // todavía no hay factura que pagar.
+        if ($package->processed_at === null) {
+            throw ValidationException::withMessages([
+                'package' => 'Todavía no hemos pesado este paquete, así que aún no tiene monto. Te avisamos apenas lo procesemos.',
+            ]);
+        }
+
         $ultimo = $package->paymentReports()->first();
 
         if ($ultimo?->status === PaymentReport::VERIFICADO) {
