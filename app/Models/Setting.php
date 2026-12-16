@@ -29,8 +29,10 @@ class Setting extends Model
         /**
          * Si el cron puede sincronizar con el almacén de Miami.
          *
-         * Apagarlo no quita el botón de administración: es justamente para
-         * dejar de consultar solo cuando pasa el reloj y hacerlo a mano.
+         * Apagado corta toda la conexión con 305 —el reloj, el botón de
+         * administración y la consulta de la portada—, no solo el reloj.
+         * Lo que sigue vivo es anotar la llegada a mano, que no sale a
+         * preguntarle nada a nadie.
          */
         'logistics_sync_enabled' => '1',
     ];

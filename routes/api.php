@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\Staff\StaffPrealertController;
 use App\Http\Controllers\Api\Staff\SupportController as StaffSupportController;
 use App\Http\Controllers\Api\Staff\UserController as StaffUserController;
 use App\Http\Controllers\Api\SupportController;
+use App\Http\Controllers\Api\TrackController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json([
@@ -53,6 +54,16 @@ Route::post('/password/reset', [PasswordResetController::class, 'reset']);
  * propia y no devuelve datos del negocio: solo si corrió.
  */
 Route::post('/jobs/sync-arrivals', [JobController::class, 'syncArrivals']);
+
+/*
+ * Consulta pública de llegada, para la portada.
+ *
+ * Cada llamada sale a golpear el almacén de Miami, así que va limitada: sin
+ * freno, un script nos usaría de puente para barrer números de rastreo
+ * contra el servidor de ellos.
+ */
+Route::post('/track', [TrackController::class, 'show'])
+    ->middleware('throttle:12,1');
 
 // Ubicaciones de Costa Rica para los selects
 Route::get('/provinces', [LocationController::class, 'provinces']);
