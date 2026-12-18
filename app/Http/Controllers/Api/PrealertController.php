@@ -125,10 +125,9 @@ class PrealertController extends Controller
         $this->authorizePrealert($request, $prealert);
         $this->ensureEditable($prealert);
 
-        if ($prealert->invoice_path) {
-            Storage::disk('local')->delete($prealert->invoice_path);
-        }
-
+        // La factura se queda donde está. La prealerta no se borra de la
+        // base, se manda al basurero, y restaurarla sin su factura sería
+        // devolver algo distinto de lo que el cliente había subido.
         $prealert->delete();
 
         return response()->json(['message' => 'Prealerta eliminada.']);

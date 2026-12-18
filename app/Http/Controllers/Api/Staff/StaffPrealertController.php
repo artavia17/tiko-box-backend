@@ -63,6 +63,22 @@ class StaffPrealertController extends Controller
         ]);
     }
 
+    /**
+     * Manda una prealerta al basurero.
+     *
+     * Un aviso equivocado, repetido o de una compra que el cliente anuló
+     * ensucia la lista de lo que el almacén está esperando. No se borra de
+     * la base: queda marcada con quién la borró y se devuelve entera, con
+     * sus renglones y su factura, desde el basurero.
+     */
+    public function destroy(Request $request, Prealert $prealert): JsonResponse
+    {
+        $prealert->forceFill(['deleted_by' => $request->user()->id])->save();
+        $prealert->delete();
+
+        return response()->json(['message' => 'Prealerta eliminada.']);
+    }
+
     /** @return array<string, mixed> */
     private function present(Prealert $prealert): array
     {

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** Aviso del cliente de que viene un paquete en camino al casillero. */
 #[Fillable([
@@ -20,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Prealert extends Model
 {
+    use SoftDeletes;
+
     protected function casts(): array
     {
         return [
@@ -43,6 +46,16 @@ class Prealert extends Model
     public function declaredValue(): float
     {
         return round($this->items->sum(fn (PrealertItem $item) => $item->subtotal()), 2);
+    }
+
+    /**
+     * Quién la mandó al basurero.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function deletedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 
     /** @return BelongsTo<Consolidation, $this> */
