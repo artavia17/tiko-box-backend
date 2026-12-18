@@ -79,6 +79,19 @@ class Package extends Model
         $query->whereNotNull('processed_at');
     }
 
+    /**
+     * Lo que sí es una venta.
+     *
+     * Un paquete anulado no se le cobra a nadie, así que no suma en ningún
+     * total ni se cuenta en ninguna estadística: para la plata, no existe.
+     *
+     * @param  Builder<Package>  $query
+     */
+    public function scopeNotVoided($query): void
+    {
+        $query->whereNull('voided_at');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {

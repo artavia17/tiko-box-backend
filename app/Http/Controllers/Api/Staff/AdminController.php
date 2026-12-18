@@ -13,6 +13,14 @@ use Illuminate\Support\Facades\DB;
 /** Números del negocio: solo para quien administra. */
 class AdminController extends Controller
 {
+    /*
+     * Todas las consultas de acá se saltan lo anulado.
+     *
+     * Una venta anulada no entró a la caja: contarla inflaba lo cobrado,
+     * lo pendiente y los conteos por estado del panel. Si se agrega una
+     * consulta nueva, tiene que llevar `notVoided()` igual que estas.
+     */
+
     /**
      * Resumen del negocio en el período pedido.
      *
@@ -33,7 +41,7 @@ class AdminController extends Controller
             ? [Carbon::create($year, $month, 1)->startOfMonth(), Carbon::create($year, $month, 1)->endOfMonth()]
             : [Carbon::create($year, 1, 1)->startOfYear(), Carbon::create($year, 1, 1)->endOfYear()];
 
-        $delivered = Package::where('status', 'entregado')->whereBetween('delivered_at', [$from, $to]);
+        $delivered = Package::notVoided()->where('status', 'entregado')->whereBetween('delivered_at', [$from, $to]);
 
         return response()->json([
             'data' => [
@@ -46,16 +54,16 @@ class AdminController extends Controller
                 'revenue' => [
                     'collected' => round((float) (clone $delivered)->sum('total'), 2),
                     'packages' => (clone $delivered)->count(),
-                    'pending' => round((float) Package::where('status', '!=', 'entregado')->sum('total'), 2),
+                    'pending' => round((float) Package::notVoided()->where('status', '!=', 'entregado')->sum('total'), 2),
                     'weight_lb' => round((float) (clone $delivered)->sum('weight_lb'), 2),
                 ],
                 'packages' => [
-                    'recibido' => Package::where('status', 'recibido')->count(),
-                    'en_transito' => Package::where('status', 'en_transito')->count(),
-                    'bodega' => Package::where('status', 'bodega')->count(),
-                    'en_ruta' => Package::where('status', 'en_ruta')->count(),
-                    'entregado' => Package::where('status', 'entregado')->count(),
-                    'registrados_periodo' => Package::whereBetween('received_at', [$from, $to])->count(),
+                    'recibido' => Package::notVoided()->where('status', 'recibido')->count(),
+                    'en_transito' => Package::notVoided()->where('status', 'en_transito')->count(),
+                    'bodega' => Package::notVoided()->where('status', 'bodega')->count(),
+                    'en_ruta' => Package::notVoided()->where('status', 'en_ruta')->count(),
+                    'entregado' => Package::notVoided()->where('status', 'entregado')->count(),
+                    'registrados_periodo' => Package::notVoided()->whereBetween('received_at', [$from, $to])->count(),
                 ],
                 'customers' => [
                     'total' => User::customers()->count(),
@@ -81,18 +89,18 @@ class AdminController extends Controller
         $from = now()->startOfDay();
         $to = now()->endOfDay();
 
-        $delivered = Package::where('status', 'entregado')->whereBetween('delivered_at', [$from, $to]);
+        $delivered = Package::notVoided()->where('status', 'entregado')->whereBetween('delivered_at', [$from, $to]);
 
         return response()->json([
             'data' => [
                 'date' => now()->toDateString(),
                 'collected' => round((float) (clone $delivered)->sum('total'), 2),
                 'entregados' => (clone $delivered)->count(),
-                'registrados' => Package::whereBetween('received_at', [$from, $to])->count(),
+                'registrados' => Package::notVoided()->whereBetween('received_at', [$from, $to])->count(),
                 'clientes_nuevos' => User::customers()
                     ->whereBetween('created_at', [$from, $to])
                     ->count(),
-                'peso_lb' => round((float) Package::whereBetween('received_at', [$from, $to])->sum('weight_lb'), 2),
+                'peso_lb' => round((float) Package::notVoided()->whereBetween('received_at', [$from, $to])->sum('weight_lb'), 2),
                 'series' => $this->lastDays(7),
             ],
         ]);
@@ -111,7 +119,7 @@ class AdminController extends Controller
         return array_map(function (int $back) use ($names) {
             $day = now()->subDays($back);
 
-            $delivered = Package::where('status', 'entregado')
+            $delivered = Package::notVoided()->where('status', 'entregado')
                 ->whereBetween('delivered_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()]);
 
             return [
@@ -146,14 +154,14 @@ class AdminController extends Controller
             ? Carbon::create($year, $month, 1)->endOfMonth()
             : Carbon::create($year, 1, 1)->endOfYear();
 
-        $rows = Package::where('status', 'entregado')
+        $rows = Package::notVoided()->where('status', 'entregado')
             ->whereBetween('delivered_at', [$from, $to])
             ->selectRaw("{$expression} as bucket, SUM(total) as revenue, COUNT(*) as packages")
             ->groupBy('bucket')
             ->pluck(DB::raw('revenue'), 'bucket')
             ->all();
 
-        $counts = Package::where('status', 'entregado')
+        $counts = Package::notVoided()->where('status', 'entregado')
             ->whereBetween('delivered_at', [$from, $to])
             ->selectRaw("{$expression} as bucket, COUNT(*) as packages")
             ->groupBy('bucket')

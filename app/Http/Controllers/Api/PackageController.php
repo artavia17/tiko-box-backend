@@ -14,12 +14,19 @@ class PackageController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $packages = $request->user()
+        // Lo que el cliente está mirando: la búsqueda, sin el estado. El
+        // contador de la papelera cuelga de acá para que hable de los
+        // mismos paquetes que la búsqueda.
+        $buscados = fn () => $request->user()
             ->packages()
-            ->with(['events', 'photos', 'paymentReports'])
             ->when($request->query('search'), function ($query, string $search) {
                 $query->where('tracking_number', 'like', "%{$search}%");
-            })
+            });
+
+        // Y esto, ya con el filtro de estado puesto: es exactamente el
+        // conjunto que se lista. El total tiene que salir de acá y no de
+        // todos los paquetes, o diría una cosa y la lista mostraría otra.
+        $filtrados = fn () => $buscados()
             // Lo anulado vive aparte, como una papelera: no se cobra y no se
             // mueve, así que no tiene por qué mezclarse con lo que el cliente
             // está esperando.
@@ -35,7 +42,10 @@ class PackageController extends Controller
             ->when(
                 in_array($request->query('status'), PackageTracker::statuses(), true),
                 fn ($query) => $query->where('status', $request->query('status')),
-            )
+            );
+
+        $packages = $filtrados()
+            ->with(['events', 'photos', 'paymentReports'])
             // Por el punto del recorrido: primero lo que llegó a Miami y
             // último lo entregado, que ya no requiere nada del cliente.
             ->orderByRaw("CASE status
@@ -55,18 +65,24 @@ class PackageController extends Controller
                 'last_page' => $packages->lastPage(),
                 'total' => $packages->total(),
                 'per_page' => $packages->perPage(),
-                // Sobre todos los paquetes, no solo los de esta página: lo que
-                // se debe no depende de cuántos quepan en pantalla.
+                // Sobre todo lo filtrado y no solo sobre esta página: lo
+                // que se debe no depende de cuántos quepan en pantalla.
+                // Pero sí depende del filtro: con "En bodega" puesto, un
+                // total que sumara también lo que va en ruta sería un
+                // número que no le corresponde a ninguna lista.
                 // Una venta anulada no se le cobra a nadie.
-                'pending_total' => (float) $request->user()->packages()
+                'pending_total' => (float) $filtrados()
                     ->where('status', '!=', 'entregado')
                     ->whereNull('voided_at')
                     ->sum('total'),
                 // Cuántos hay en la papelera, para el chip de la pantalla.
-                'voided_total' => $request->user()->packages()
+                // Este sí se salta el filtro de estado a propósito: es un
+                // letrero que señala a la papelera, y tiene que verse
+                // también cuando se está mirando otra cosa.
+                'voided_total' => $buscados()
                     ->whereNotNull('voided_at')
                     ->count(),
-                'pending_count' => $request->user()->packages()
+                'pending_count' => $filtrados()
                     ->where('status', '!=', 'entregado')
                     ->whereNull('voided_at')
                     ->count(),
