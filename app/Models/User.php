@@ -71,6 +71,22 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
+    /**
+     * ¿La sesión actual es un administrador mirando con los ojos de este
+     * cliente?
+     *
+     * Se lee la lista cruda de habilidades y no `tokenCan`, porque el token
+     * de un cliente normal lleva el comodín `*` y `tokenCan` le diría que sí
+     * a cualquier habilidad, suplantación incluida.
+     */
+    public function isImpersonated(): bool
+    {
+        $token = $this->currentAccessToken();
+
+        return $token !== null
+            && in_array('impersonated', (array) ($token->abilities ?? []), true);
+    }
+
     /** @return HasMany<ShippingAddress, $this> */
     public function shippingAddresses(): HasMany
     {

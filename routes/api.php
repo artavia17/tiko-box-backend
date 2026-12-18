@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\Staff\CatalogController;
 use App\Http\Controllers\Api\Staff\ConsolidationController as StaffConsolidationController;
 use App\Http\Controllers\Api\Staff\CustomerController;
 use App\Http\Controllers\Api\Staff\FinanceController;
+use App\Http\Controllers\Api\Staff\ImpersonationController;
 use App\Http\Controllers\Api\Staff\ManualInvoiceController;
 use App\Http\Controllers\Api\Staff\PackageController as StaffPackageController;
 use App\Http\Controllers\Api\Staff\PaymentReportController as StaffPaymentReportController;
@@ -150,6 +151,14 @@ Route::middleware(['auth:sanctum', 'staff:admin'])->prefix('staff')->group(funct
     // Consultar el almacén de Miami ahora, sin esperar al reloj.
     Route::post('/arrivals/sync', [ArrivalController::class, 'sync']);
 
+    /*
+     * Ver el panel como lo ve un cliente.
+     *
+     * Solo administración, y el token que entrega es de solo lectura y
+     * dura media hora. Queda anotado en la bitácora quién entró y a dónde.
+     */
+    Route::post('/customers/{customer}/impersonate', [ImpersonationController::class, 'store']);
+
     Route::get('/users', [StaffUserController::class, 'index']);
     Route::post('/users', [StaffUserController::class, 'store']);
     Route::put('/users/{user}', [StaffUserController::class, 'update']);
@@ -163,7 +172,11 @@ Route::middleware(['auth:sanctum', 'staff:admin'])->prefix('staff')->group(funct
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
-    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // Devolver una cuenta prestada. Va con el token prestado y lo borra.
+    Route::post('/impersonation/stop', [ImpersonationController::class, 'destroy'])
+        ->name('impersonation.stop');
     Route::get('/locker', [LockerController::class, 'show']);
 
     // El catálogo de transportistas que administra el almacén, para que el

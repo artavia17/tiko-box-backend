@@ -154,7 +154,11 @@ class AuthController extends Controller
 
     public function me(Request $request): UserResource
     {
-        return new UserResource($this->withRelations($request->user()));
+        // El panel necesita saber si la sesión es prestada para avisarlo en
+        // pantalla: nadie debería estar leyendo la cuenta de otro sin verlo
+        // escrito, ni el administrador ni, si algo sale mal, el cliente.
+        return (new UserResource($this->withRelations($request->user())))
+            ->additional(['impersonated' => $request->user()->isImpersonated()]);
     }
 
     public function logout(Request $request): JsonResponse
