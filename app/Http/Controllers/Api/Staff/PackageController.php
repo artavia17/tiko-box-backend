@@ -573,7 +573,18 @@ class PackageController extends Controller
         );
     }
 
-    public function destroy(Package $package): JsonResponse
+    /**
+     * Manda un paquete al basurero.
+     *
+     * Solo las cajas que nadie pesó: en cuanto hay peso hay monto, y un
+     * monto es una venta. Esas se anulan desde Finanzas, que deja escrito
+     * el motivo y las saca de los totales sin desaparecerlas del historial
+     * del cliente. Borrarlas sería tapar plata en vez de explicarla.
+     *
+     * No se borra de la base: la fila queda marcada con quién la borró y
+     * se puede devolver entera desde el basurero.
+     */
+    public function destroy(Request $request, Package $package): JsonResponse
     {
         if ($package->status === 'entregado') {
             throw ValidationException::withMessages([
@@ -581,6 +592,13 @@ class PackageController extends Controller
             ]);
         }
 
+        if ($package->processed_at !== null) {
+            throw ValidationException::withMessages([
+                'status' => 'Este paquete ya está pesado y cobrado. Para que deje de contar, anulalo desde Finanzas.',
+            ]);
+        }
+
+        $package->forceFill(['deleted_by' => $request->user()->id])->save();
         $package->delete();
 
         return response()->json(['message' => 'Paquete eliminado.']);

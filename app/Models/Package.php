@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** Paquete recibido en el almacén y facturado al cliente. */
 #[Fillable([
@@ -44,6 +45,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Package extends Model
 {
+    use SoftDeletes;
+
     protected function casts(): array
     {
         return [
@@ -133,6 +136,26 @@ class Package extends Model
     public function priceAdjustedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'price_adjusted_by');
+    }
+
+    /**
+     * Quién anuló la venta.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function voidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    /**
+     * Quién lo mandó al basurero.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function deletedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 
     /** @return BelongsTo<Prealert, $this> */

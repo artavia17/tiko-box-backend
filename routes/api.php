@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\Staff\SettingController;
 use App\Http\Controllers\Api\Staff\StaffAuthController;
 use App\Http\Controllers\Api\Staff\StaffPrealertController;
 use App\Http\Controllers\Api\Staff\SupportController as StaffSupportController;
+use App\Http\Controllers\Api\Staff\TrashController;
 use App\Http\Controllers\Api\Staff\UserController as StaffUserController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\TrackController;
@@ -93,6 +94,9 @@ Route::middleware(['auth:sanctum', 'staff'])->prefix('staff')->group(function ()
     // Paquetes
     Route::get('/summary', [StaffPackageController::class, 'summary']);
     Route::get('/prealerts', [StaffPrealertController::class, 'index']);
+    // Un aviso equivocado o repetido ensucia lo que el almacén espera. No
+    // se borra de la base: se manda al basurero y se puede devolver.
+    Route::delete('/prealerts/{prealert}', [StaffPrealertController::class, 'destroy']);
     Route::get('/catalog', [CatalogController::class, 'index']);
     Route::get('/packages', [StaffPackageController::class, 'index']);
     Route::post('/packages', [StaffPackageController::class, 'store']);
@@ -158,6 +162,15 @@ Route::middleware(['auth:sanctum', 'staff:admin'])->prefix('staff')->group(funct
      * dura media hora. Queda anotado en la bitácora quién entró y a dónde.
      */
     Route::post('/customers/{customer}/impersonate', [ImpersonationController::class, 'store']);
+
+    /*
+     * El basurero: lo borrado y lo anulado, junto y restaurable.
+     *
+     * De administración: deshacer una anulación devuelve plata a los
+     * totales del mes, y eso no es una decisión de mostrador.
+     */
+    Route::get('/trash', [TrashController::class, 'index']);
+    Route::post('/trash/restore', [TrashController::class, 'restore']);
 
     Route::get('/users', [StaffUserController::class, 'index']);
     Route::post('/users', [StaffUserController::class, 'store']);
