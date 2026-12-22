@@ -497,6 +497,36 @@ class PackageController extends Controller
         return $rate;
     }
 
+    /**
+     * Anota o corrige el número de solicitud.
+     *
+     * Muchas veces la caja llega antes que el número del proveedor, así
+     * que se registra sin él y aparece después. Y cuando aparece, suele
+     * venir mal copiado: es el dato con el que la gente pregunta por su
+     * paquete, así que tiene que poder arreglarse sin volver a registrar
+     * nada.
+     *
+     * Se deja incluso en un paquete entregado: el número no cambia nada
+     * de la plata ni del recorrido, y a veces es justo después de entregar
+     * cuando hay que buscar la caja por él.
+     */
+    public function updateRequestNumber(Request $request, Package $package): JsonResponse
+    {
+        $data = $request->validate([
+            'request_number' => ['nullable', 'string', 'max:60'],
+        ], [
+            'request_number.max' => 'El número de solicitud es muy largo.',
+        ]);
+
+        $numero = trim((string) ($data['request_number'] ?? '')) ?: null;
+
+        $package->update(['request_number' => $numero]);
+
+        return response()->json([
+            'data' => $this->present($package->fresh(self::CUSTOMER_RELATIONS)),
+        ]);
+    }
+
     public function adjustPrice(Request $request, Package $package): JsonResponse
     {
         abort_unless($request->user()->isAdmin(), 403, 'Solo administración cambia el precio.');

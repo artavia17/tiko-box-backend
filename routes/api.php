@@ -106,6 +106,9 @@ Route::middleware(['auth:sanctum', 'staff'])->prefix('staff')->group(function ()
     Route::get('/consolidations', [StaffConsolidationController::class, 'index']);
     Route::post('/consolidations/{consolidation}/process', [StaffConsolidationController::class, 'process']);
     Route::patch('/packages/{package}/status', [StaffPackageController::class, 'updateStatus']);
+    // El número del proveedor suele llegar después que la caja, y mal
+    // copiado: es con lo que la gente pregunta, así que se corrige acá.
+    Route::patch('/packages/{package}/request-number', [StaffPackageController::class, 'updateRequestNumber']);
     Route::post('/packages/{package}/deliver', [StaffPackageController::class, 'deliver']);
     // Varios paquetes del mismo cliente, con una firma y un solo cobro.
     Route::post('/packages/deliver-batch', [StaffPackageController::class, 'deliverBatch']);
